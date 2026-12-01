@@ -24,9 +24,10 @@ func TestRunwareCompatibleConfiguration(t *testing.T) {
 	t.Setenv("OPENAI_API_KEY", "not-a-real-runware-key")
 	t.Setenv("OPENAI_BASE_URL", "https://api.runware.ai/v1")
 	var data ConfigData
-	require.NoError(t, PopulateOpenAIEnvConfig(&data))
+	require.NoError(t, PopulateOpenAIEnvConfig(&data, AllModels))
 	require.Equal(t, []Backend{{Name: "openai", Hostname: "api.runware.ai", Port: 443, NeedsTLS: true}}, data.Backends)
-	require.Equal(t, "OpenAI", data.OpenAI.SchemaName)
+	require.Len(t, data.Providers, 1)
+	require.Equal(t, "OpenAI", data.Providers[0].SchemaName)
 
 	config, err := WriteConfig(&data)
 	require.NoError(t, err)
@@ -63,9 +64,9 @@ func TestRunwareCompatibleConfigurationMissingCredential(t *testing.T) {
 	internaltesting.ClearTestEnv(t)
 	t.Setenv("OPENAI_BASE_URL", "https://api.runware.ai/v1")
 	var data ConfigData
-	require.ErrorContains(t, PopulateOpenAIEnvConfig(&data), "API_KEY")
+	require.ErrorContains(t, PopulateOpenAIEnvConfig(&data, AllModels), "API_KEY")
 	require.Empty(t, data.Backends)
-	require.Nil(t, data.OpenAI)
+	require.Empty(t, data.Providers)
 }
 
 func TestRunwareCompatibleConfigurationRejectsInvalidURL(t *testing.T) {
@@ -75,7 +76,7 @@ func TestRunwareCompatibleConfigurationRejectsInvalidURL(t *testing.T) {
 			t.Setenv("OPENAI_API_KEY", "not-a-real-runware-key")
 			t.Setenv("OPENAI_BASE_URL", baseURL)
 			var data ConfigData
-			require.ErrorContains(t, PopulateOpenAIEnvConfig(&data), "invalid base URL")
+			require.ErrorContains(t, PopulateOpenAIEnvConfig(&data, AllModels), "invalid base URL")
 			require.Empty(t, data.Backends)
 		})
 	}
@@ -88,6 +89,6 @@ func TestRunwareCompatibleConfigurationAzurePrecedence(t *testing.T) {
 	t.Setenv("AZURE_OPENAI_API_KEY", "not-a-real-azure-key")
 	t.Setenv("AZURE_OPENAI_ENDPOINT", "")
 	var data ConfigData
-	require.ErrorContains(t, PopulateOpenAIEnvConfig(&data), "AZURE_OPENAI_ENDPOINT environment variable is required")
+	require.ErrorContains(t, PopulateOpenAIEnvConfig(&data, AllModels), "AZURE_OPENAI_ENDPOINT environment variable is required")
 	require.Empty(t, data.Backends)
 }
